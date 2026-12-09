@@ -50,16 +50,18 @@ int main() {
 
   auto monitor = std::make_shared<pqrs::osx::system_preferences_monitor>(dispatcher);
 
-  monitor->system_preferences_changed.connect([](auto&& properties_ptr) {
-    std::cout << "system_preferences_changed:" << std::endl;
+  auto connection = monitor->connect({
+      .system_preferences_changed = [](const auto& properties_ptr) {
+        std::cout << "system_preferences_changed:" << std::endl;
 
-    std::cout << "  use_fkeys_as_standard_function_keys: "
-              << properties_ptr->get_use_fkeys_as_standard_function_keys()
-              << std::endl;
+        std::cout << "  use_fkeys_as_standard_function_keys: "
+                  << properties_ptr->get_use_fkeys_as_standard_function_keys()
+                  << std::endl;
 
-    std::cout << "  scroll_direction_is_natural: "
-              << properties_ptr->get_scroll_direction_is_natural()
-              << std::endl;
+        std::cout << "  scroll_direction_is_natural: "
+                  << properties_ptr->get_scroll_direction_is_natural()
+                  << std::endl;
+      },
   });
 
   monitor->async_start(std::chrono::milliseconds(1000));
@@ -81,6 +83,7 @@ int main() {
   example = nullptr;
 #endif
 
+  connection.reset();
   monitor = nullptr;
 
   dispatcher->terminate();

@@ -6,10 +6,15 @@
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
-#include <nod/nod.hpp>
+#include <cstdio>
+#include <exception>
+#include <functional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/system_preferences.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
+#include <utility>
 
 namespace pqrs::osx {
 class system_preferences_monitor final : public dispatcher::extra::dispatcher_client {
@@ -18,9 +23,36 @@ private:
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
-  // Signals (invoked from the dispatcher thread)
+  using properties_ptr = pqrs::not_null_shared_ptr_t<system_preferences::properties>;
 
-  nod::signal<void(pqrs::not_null_shared_ptr_t<system_preferences::properties> value)> system_preferences_changed;
+  struct handlers final {
+    std::function<void(properties_ptr)> system_preferences_changed{};
+  };
+
+  // Handlers run on the dispatcher thread. Keep the returned connection while
+  // notifications are needed and reset or destroy it outside its callbacks.
+  // Handler exceptions are reported to stderr and delivery continues.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
+    return connect(handlers(callbacks));
+  }
+
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks) {
+    if (!callbacks.system_preferences_changed) {
+      return {};
+    }
+
+    std::function<void(properties_ptr)> callback;
+    callback.swap(callbacks.system_preferences_changed);
+    return system_preferences_changed_.connect([callback = std::move(callback)](properties_ptr properties) {
+      try {
+        callback(std::move(properties));
+      } catch (const std::exception& error) {
+        std::fprintf(stderr, "cpp-osx-system_preferences_monitor: system_preferences_changed handler threw: %s\n", error.what());
+      } catch (...) {
+        std::fputs("cpp-osx-system_preferences_monitor: system_preferences_changed handler threw an unknown exception\n", stderr);
+      }
+    });
+  }
 
   // Methods
 
@@ -55,20 +87,21 @@ public:
   }
 
 private:
-  [[nodiscard]] pqrs::not_null_shared_ptr_t<system_preferences::properties> make_current_properties() const {
-    pqrs::not_null_shared_ptr_t<system_preferences::properties> p = std::make_shared<system_preferences::properties>();
+  [[nodiscard]] properties_ptr make_current_properties() const {
+    properties_ptr p = std::make_shared<system_preferences::properties>();
     p->update();
     return p;
   }
 
-  void emit_system_preferences_changed(pqrs::not_null_shared_ptr_t<system_preferences::properties> properties) {
+  void emit_system_preferences_changed(properties_ptr properties) {
     last_properties_ = properties;
 
     enqueue_to_dispatcher([this, properties] {
-      system_preferences_changed(properties);
+      system_preferences_changed_(properties);
     });
   }
 
+  signal_slot::signal<void(properties_ptr)> system_preferences_changed_;
   std::shared_ptr<system_preferences::properties> last_properties_;
 
   // Construct after potentially throwing members; destruction requires detach.
