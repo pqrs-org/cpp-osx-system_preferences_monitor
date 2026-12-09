@@ -1,11 +1,12 @@
 #include <csignal>
 #include <iostream>
+#include <pqrs/gsl.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
 #include <pqrs/osx/system_preferences_monitor.hpp>
+#include <pthread.h>
+#include <system_error>
 
 namespace {
-auto global_wait = pqrs::make_thread_wait();
-
 class async_trigger_system_preferences_changed_example final : public pqrs::dispatcher::extra::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
@@ -39,9 +40,15 @@ private:
 } // namespace
 
 int main() {
-  std::signal(SIGINT, [](int) {
-    global_wait->notify();
-  });
+  sigset_t signals;
+  sigemptyset(&signals);
+  sigaddset(&signals, SIGINT);
+
+  // The dispatcher thread inherits this mask, so main can receive SIGINT with sigwait.
+  if (auto error = pthread_sigmask(SIG_BLOCK, &signals, nullptr); error != 0) {
+    std::cerr << "pthread_sigmask: " << std::generic_category().message(error) << '\n';
+    return 1;
+  }
 
   auto time_source = std::make_shared<pqrs::dispatcher::hardware_time_source>();
   auto dispatcher = std::make_shared<pqrs::dispatcher::dispatcher>(
@@ -51,15 +58,15 @@ int main() {
   auto monitor = std::make_shared<pqrs::osx::system_preferences_monitor>(dispatcher);
 
   auto connection = monitor->connect({
-      .system_preferences_changed = [](const auto& properties_ptr) {
+      .system_preferences_changed = [](const auto& properties) {
         std::cout << "system_preferences_changed:" << std::endl;
 
         std::cout << "  use_fkeys_as_standard_function_keys: "
-                  << properties_ptr->get_use_fkeys_as_standard_function_keys()
+                  << properties.get_use_fkeys_as_standard_function_keys()
                   << std::endl;
 
         std::cout << "  scroll_direction_is_natural: "
-                  << properties_ptr->get_scroll_direction_is_natural()
+                  << properties.get_scroll_direction_is_natural()
                   << std::endl;
       },
   });
@@ -75,7 +82,8 @@ int main() {
 
   // ============================================================
 
-  global_wait->wait_notice();
+  int received_signal = 0;
+  const auto wait_error = sigwait(&signals, &received_signal);
 
   // ============================================================
 
@@ -88,6 +96,11 @@ int main() {
 
   dispatcher->terminate();
   dispatcher = nullptr;
+
+  if (wait_error != 0) {
+    std::cerr << "sigwait: " << std::generic_category().message(wait_error) << '\n';
+    return 1;
+  }
 
   std::cout << "finished" << std::endl;
 
