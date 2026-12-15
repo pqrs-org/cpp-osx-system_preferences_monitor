@@ -7,10 +7,10 @@
 #include <system_error>
 
 namespace {
-class async_trigger_system_preferences_changed_example final : public pqrs::dispatcher::extra::dispatcher_client {
+class async_trigger_system_preferences_changed_example final : public pqrs::dispatcher::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   async_trigger_system_preferences_changed_example(std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher,
