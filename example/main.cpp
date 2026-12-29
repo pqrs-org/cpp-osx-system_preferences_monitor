@@ -1,6 +1,5 @@
 #include <csignal>
 #include <iostream>
-#include <pqrs/gsl.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
 #include <pqrs/osx/system_preferences_monitor.hpp>
 #include <pthread.h>
@@ -13,15 +12,16 @@ private:
   pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
+  // The monitor must outlive this helper.
   async_trigger_system_preferences_changed_example(std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher,
-                                                   pqrs::not_null_shared_ptr_t<pqrs::osx::system_preferences_monitor> monitor)
+                                                   pqrs::osx::system_preferences_monitor& monitor)
       : dispatcher_client(weak_dispatcher),
         monitor_(monitor),
         timer_(*this) {
     dispatcher_client_constructor_exception_guard_.initialize([&] {
       timer_.start(
           [this] {
-            monitor_->async_trigger_system_preferences_changed();
+            monitor_.async_trigger_system_preferences_changed();
           },
           std::chrono::milliseconds(3000));
     });
@@ -34,7 +34,7 @@ public:
   }
 
 private:
-  pqrs::not_null_shared_ptr_t<pqrs::osx::system_preferences_monitor> monitor_;
+  pqrs::osx::system_preferences_monitor& monitor_;
   pqrs::dispatcher::extra::timer timer_;
 };
 } // namespace
@@ -55,29 +55,31 @@ int main() {
       time_source,
       pqrs::osx::autorelease_pool::execute_with_autorelease_pool);
 
-  auto monitor = std::make_shared<pqrs::osx::system_preferences_monitor>(dispatcher);
-
-  auto connection = monitor->connect({
-      .system_preferences_changed = [](const auto& properties) {
-        std::cout << "system_preferences_changed:" << std::endl;
-
-        std::cout << "  use_fkeys_as_standard_function_keys: "
-                  << properties.get_use_fkeys_as_standard_function_keys()
-                  << std::endl;
-
-        std::cout << "  scroll_direction_is_natural: "
-                  << properties.get_scroll_direction_is_natural()
-                  << std::endl;
+  auto result = pqrs::osx::system_preferences_monitor::make({
+      .dispatcher = dispatcher,
+      .check_interval = std::chrono::milliseconds(1000),
+      .handlers = {
+          .system_preferences_changed = [](const auto& properties) {
+            std::cout << "system_preferences_changed:" << std::endl;
+            std::cout << "  use_fkeys_as_standard_function_keys: "
+                      << properties.get_use_fkeys_as_standard_function_keys() << std::endl;
+            std::cout << "  scroll_direction_is_natural: "
+                      << properties.get_scroll_direction_is_natural() << std::endl;
+          },
       },
   });
-
-  monitor->async_start(std::chrono::milliseconds(1000));
+  if (!result) {
+    std::cerr << "monitor::make failed: "
+              << pqrs::osx::system_preferences_monitor::make_error_message(result.error()) << std::endl;
+    return 1;
+  }
+  auto monitor = std::move(*result);
 
   // #define ENABLE_ASYNC_TRIGGER_SYSTEM_PREFERENCES_CHANGED_EXAMPLE 1
 
 #ifdef ENABLE_ASYNC_TRIGGER_SYSTEM_PREFERENCES_CHANGED_EXAMPLE
   auto example = std::make_shared<async_trigger_system_preferences_changed_example>(dispatcher,
-                                                                                    monitor);
+                                                                                    *monitor);
 #endif
 
   // ============================================================
@@ -91,7 +93,6 @@ int main() {
   example = nullptr;
 #endif
 
-  connection.reset();
   monitor = nullptr;
 
   dispatcher->terminate();
