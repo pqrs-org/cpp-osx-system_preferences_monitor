@@ -116,7 +116,7 @@ private:
     }
   }
 
-  [[nodiscard]] system_preferences::properties make_current_properties() const {
+  [[nodiscard]] static system_preferences::properties make_current_properties() {
     system_preferences::properties properties;
     properties.update();
     return properties;

@@ -28,9 +28,7 @@ public:
   }
 
   ~async_trigger_system_preferences_changed_example() override {
-    detach_from_dispatcher([this] {
-      timer_.stop();
-    });
+    detach_from_dispatcher();
   }
 
 private:
@@ -78,7 +76,7 @@ int main() {
   // #define ENABLE_ASYNC_TRIGGER_SYSTEM_PREFERENCES_CHANGED_EXAMPLE 1
 
 #ifdef ENABLE_ASYNC_TRIGGER_SYSTEM_PREFERENCES_CHANGED_EXAMPLE
-  auto example = std::make_shared<async_trigger_system_preferences_changed_example>(dispatcher,
+  auto example = std::make_unique<async_trigger_system_preferences_changed_example>(dispatcher,
                                                                                     *monitor);
 #endif
 
