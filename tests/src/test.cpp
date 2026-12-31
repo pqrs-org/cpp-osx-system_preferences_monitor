@@ -104,7 +104,9 @@ int main() {
     dispatcher->terminate();
     for (bool expired : {false,
                          true}) {
-      if (expired) { dispatcher.reset(); }
+      if (expired) {
+        dispatcher.reset();
+      }
       auto capture = std::make_shared<int>(42);
       std::weak_ptr<int> weak = capture;
       auto result = monitor::make({
@@ -128,8 +130,12 @@ int main() {
             .system_preferences_changed = [&](auto properties) {
               expect(context.dispatcher->dispatcher_thread());
               states.push_back(properties.get_scroll_direction_is_natural());
-              if (states.size() == 1) { throw std::runtime_error("test handler error"); }
-              if (states.size() == 2) { throw 42; }
+              if (states.size() == 1) {
+                throw std::runtime_error("test handler error");
+              }
+              if (states.size() == 2) {
+                throw 42;
+              }
             },
         },
     });
