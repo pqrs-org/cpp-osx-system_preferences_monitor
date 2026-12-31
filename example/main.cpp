@@ -40,10 +40,14 @@ private:
 int main() {
   sigset_t signals;
   sigemptyset(&signals);
-  sigaddset(&signals, SIGINT);
+  sigaddset(&signals,
+            SIGINT);
 
   // The dispatcher thread inherits this mask, so main can receive SIGINT with sigwait.
-  if (auto error = pthread_sigmask(SIG_BLOCK, &signals, nullptr); error != 0) {
+  if (auto error = pthread_sigmask(SIG_BLOCK,
+                                   &signals,
+                                   nullptr);
+      error != 0) {
     std::cerr << "pthread_sigmask: " << std::generic_category().message(error) << '\n';
     return 1;
   }
@@ -83,7 +87,8 @@ int main() {
   // ============================================================
 
   int received_signal = 0;
-  const auto wait_error = sigwait(&signals, &received_signal);
+  const auto wait_error = sigwait(&signals,
+                                  &received_signal);
 
   // ============================================================
 

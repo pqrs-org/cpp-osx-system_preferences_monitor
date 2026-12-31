@@ -46,7 +46,8 @@ public:
 
   void advance(pqrs::dispatcher::time_point when) {
     time_source->set_now(when);
-    run([] {}, when);
+    run([] {},
+        when);
   }
 
   const std::shared_ptr<pqrs::dispatcher::pseudo_time_source> time_source{std::make_shared<pqrs::dispatcher::pseudo_time_source>()};
@@ -79,7 +80,9 @@ int main() {
 
   "make validates intervals and releases handlers on failure"_test = [] {
     test_context context;
-    for (auto interval : {0ms, -1ms, std::chrono::milliseconds::min()}) {
+    for (auto interval : {0ms,
+                          -1ms,
+                          std::chrono::milliseconds::min()}) {
       auto capture = std::make_shared<int>(42);
       std::weak_ptr<int> weak = capture;
       auto result = monitor::make({
@@ -99,7 +102,8 @@ int main() {
     auto source = std::make_shared<pqrs::dispatcher::pseudo_time_source>();
     auto dispatcher = std::make_shared<pqrs::dispatcher::dispatcher>(source);
     dispatcher->terminate();
-    for (bool expired : {false, true}) {
+    for (bool expired : {false,
+                         true}) {
       if (expired) { dispatcher.reset(); }
       auto capture = std::make_shared<int>(42);
       std::weak_ptr<int> weak = capture;
@@ -139,7 +143,8 @@ int main() {
 
     native_scroll = false;
     context.advance(time_point(1s + 1ms));
-    expect(states == std::vector<bool>{true, false});
+    expect(states == std::vector<bool>{true,
+                                       false});
     context.advance(time_point(2s + 1ms));
     expect(states.size() == 2);
     expect(native_queries == 3);
@@ -147,7 +152,9 @@ int main() {
     // Force unchanged preferences to be delivered without changing the interval.
     instance->async_trigger_system_preferences_changed();
     context.run([] {});
-    expect(states == std::vector<bool>{true, false, false});
+    expect(states == std::vector<bool>{true,
+                                       false,
+                                       false});
     context.advance(time_point(3s + 1ms));
     expect(states.size() == 3);
     expect(native_queries == 5);
@@ -156,7 +163,10 @@ int main() {
     native_scroll = true;
     instance->async_trigger_system_preferences_changed();
     context.run([] {});
-    expect(states == std::vector<bool>{true, false, false, true});
+    expect(states == std::vector<bool>{true,
+                                       false,
+                                       false,
+                                       true});
     context.advance(time_point(4s + 1ms));
     expect(states.size() == 4);
     expect(native_queries == 7);

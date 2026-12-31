@@ -68,7 +68,9 @@ public:
     if (!dispatcher) {
       return std::unexpected(make_error::dispatcher_unavailable);
     }
-    auto result = std::unique_ptr<system_preferences_monitor>(new system_preferences_monitor(dispatcher, parameters.check_interval, std::move(parameters.handlers)));
+    auto result = std::unique_ptr<system_preferences_monitor>(new system_preferences_monitor(dispatcher,
+                                                                                             parameters.check_interval,
+                                                                                             std::move(parameters.handlers)));
     if (!result->attached() || !result->enqueue_to_dispatcher([state = result.get()] {
           state->poll();
         })) {
@@ -109,9 +111,12 @@ private:
       try {
         callback(std::move(properties));
       } catch (const std::exception& error) {
-        std::fprintf(stderr, "cpp-osx-system_preferences_monitor: system_preferences_changed handler threw: %s\n", error.what());
+        std::fprintf(stderr,
+                     "cpp-osx-system_preferences_monitor: system_preferences_changed handler threw: %s\n",
+                     error.what());
       } catch (...) {
-        std::fputs("cpp-osx-system_preferences_monitor: system_preferences_changed handler threw an unknown exception\n", stderr);
+        std::fputs("cpp-osx-system_preferences_monitor: system_preferences_changed handler threw an unknown exception\n",
+                   stderr);
       }
     }
   }
@@ -126,8 +131,10 @@ private:
     auto properties = make_current_properties();
 
     // Keep periodic polls behind immediate work and saturate large deadlines.
-    const auto now = std::max(when_now(), dispatcher::dispatcher::when_immediately());
-    const auto delay = std::min(check_interval_, dispatcher::time_point::max() - now);
+    const auto now = std::max(when_now(),
+                              dispatcher::dispatcher::when_immediately());
+    const auto delay = std::min(check_interval_,
+                                dispatcher::time_point::max() - now);
     if (delay > std::chrono::milliseconds::zero()) {
       enqueue_to_dispatcher([this] {
         poll();
